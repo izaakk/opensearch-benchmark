@@ -1087,6 +1087,7 @@ class VectorSearchPartitionParamSource(VectorDataSetPartitionParamSource):
     PARAMS_NAME_FILTER = "filter"
     PARAMS_NAME_FILTER_TYPE = "filter_type"
     PARAMS_NAME_FILTER_BODY = "filter_body"
+    PARAMS_NAME_METHOD_PARAMETERS = "method_parameters"
     PARAMS_NAME_REPETITIONS = "repetitions"
     PARAMS_NAME_NEIGHBORS_DATA_SET_FORMAT = "neighbors_data_set_format"
     PARAMS_NAME_NEIGHBORS_DATA_SET_PATH = "neighbors_data_set_path"
@@ -1137,6 +1138,8 @@ class VectorSearchPartitionParamSource(VectorDataSetPartitionParamSource):
             self.query_params.update({
                 self.PARAMS_NAME_FILTER_BODY:  params.get(self.PARAMS_NAME_FILTER_BODY)
             })
+
+        self.method_parameters = params.get(self.PARAMS_NAME_METHOD_PARAMETERS)
         # if neighbors data set is defined as corpus, extract corresponding corpus from workload
         # and add it to corpora list
         if self.neighbors_data_set_corpus:
@@ -1167,7 +1170,7 @@ class VectorSearchPartitionParamSource(VectorDataSetPartitionParamSource):
         efficient_filter = filter_body if filter_type == "efficient" else None
 
         # override query params with vector search query
-        body_params[self.PARAMS_NAME_QUERY] = self._build_vector_search_query_body(vector, efficient_filter, filter_type, filter_body)
+        body_params[self.PARAMS_NAME_QUERY] = self._build_vector_search_query_body(vector, efficient_filter, filter_type, filter_body, self.method_parameters)
 
         if filter_type == "post_filter":
             body_params["post_filter"] = filter_body
@@ -1214,11 +1217,14 @@ class VectorSearchPartitionParamSource(VectorDataSetPartitionParamSource):
         self.task_progress = (self.current / self.total, '%')
         return self.query_params
 
-    def _build_vector_search_query_body(self, vector, efficient_filter=None, filter_type=None, filter_body=None) -> dict:
+    def _build_vector_search_query_body(self, vector, efficient_filter=None, filter_type=None, filter_body=None, method_parameters=None) -> dict:
         """Builds a k-NN request that can be used to execute an approximate nearest
         neighbor search against a k-NN plugin index
         Args:
             vector: vector used for query
+            method_parameters: optional dict of engine-specific search parameters
+                (e.g. {"search_window_size": 150} for SVS Vamana,
+                 {"ef_search": 256} for HNSW)
         Returns:
             A dictionary containing the body used for search query
         """
@@ -1230,6 +1236,8 @@ class VectorSearchPartitionParamSource(VectorDataSetPartitionParamSource):
             query.update({
                 "filter": efficient_filter,
             })
+        if method_parameters:
+            query["method_parameters"] = method_parameters
 
         knn_search_query = {
             "knn": {
